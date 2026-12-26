@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Team Details - Fantasy League Points Calculator</title>
-  <link rel="stylesheet" href="/public/css/style.css" />
+  <link rel="stylesheet" href="/public/css/style.css?v=3" />
 </head>
 <body>
   <header class="navbar">
@@ -32,55 +32,55 @@
         <h1 id="team-title">Fantasy Team Details</h1>
         <p class="page-subtitle" id="team-owner">Loading team ownership...</p>
       </div>
-      <a href="/teams" class="btn btn-secondary">All Teams</a>
+      <a href="/teams" class="btn btn-secondary">All Franchises</a>
     </div>
 
     <div id="team-detail-alert" class="alert"></div>
 
     <section class="stats-grid">
       <div class="stat-card">
-        <div class="stat-label">Team Owner</div>
+        <div class="stat-label">Team Manager</div>
         <div class="stat-value small" id="detail-owner">-</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label">Squad Size</div>
+        <div class="stat-label">Squad Slots Filled</div>
         <div class="stat-value" id="detail-size">-</div>
       </div>
-      <div class="stat-card">
+      <div class="stat-card gold">
         <div class="stat-label">Total Fantasy Points</div>
         <div class="stat-value" id="detail-points">-</div>
       </div>
     </section>
 
     <section class="card">
-      <div class="card-title">Add Player to Squad</div>
+      <div class="card-title">
+        <span>Active Squad Pitch (5 Slots)</span>
+      </div>
+      <div id="squad-slots" class="squad-slots"></div>
       <form id="add-player-form" style="display: flex; gap: 10px; flex-wrap: wrap; align-items: end;">
         <div class="form-group" style="flex: 1; min-width: 240px; margin-bottom: 0;">
-          <label for="add-player-id">Select Player from Catalog</label>
+          <label for="add-player-id">Add Player to Empty Slot</label>
           <select id="add-player-id" required>
             <option value="">Loading players...</option>
           </select>
         </div>
-        <button type="submit" class="btn btn-primary">Add to Team</button>
+        <button type="submit" class="btn btn-primary">+ Add to Squad</button>
       </form>
     </section>
 
     <section class="card">
-      <div class="card-title">Selected Roster &amp; Points</div>
+      <div class="card-title">Player-by-Player &amp; Round Points Breakdown</div>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr>
-              <th>Player ID</th>
-              <th>Name</th>
+            <tr id="roster-head-row">
+              <th>Player</th>
               <th>Role</th>
-              <th>Country</th>
               <th>Total Points</th>
-              <th>Action</th>
             </tr>
           </thead>
           <tbody id="roster-table-body">
-            <tr><td colspan="6" class="empty-state">Loading roster...</td></tr>
+            <tr><td colspan="3" class="empty-state">Loading roster...</td></tr>
           </tbody>
         </table>
       </div>
@@ -88,10 +88,10 @@
   </main>
 
   <footer class="footer">
-    Fantasy League Points Calculator &bull; Phase 4 Flask + PostgreSQL Integration
+    Fantasy League Points Calculator &bull; Cricket Stadium Edition (Flask + MongoDB)
   </footer>
 
-  <script src="/public/js/app.js"></script>
+  <script src="/public/js/app.js?v=3"></script>
   <script>
     const params = new URLSearchParams(window.location.search);
     const teamId = params.get("team_id");
@@ -108,10 +108,39 @@
         ]);
         const team = teamRes.team;
         document.getElementById("team-title").textContent = team.team_name;
-        document.getElementById("team-owner").textContent = `Owned by ${team.username}`;
+        document.getElementById("team-owner").textContent = `Managed by ${team.username}`;
         document.getElementById("detail-owner").textContent = team.username;
         document.getElementById("detail-size").textContent = `${team.player_count} / ${team.max_players}`;
         document.getElementById("detail-points").textContent = team.total_points;
+
+        const slotsEl = document.getElementById("squad-slots");
+        const slotsHtml = [];
+        for (let i = 0; i < team.max_players; i++) {
+          const p = team.players[i];
+          if (p) {
+            slotsHtml.push(`
+              <div class="squad-slot">
+                <div>
+                  <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+                    <strong>${escapeHtml(p.name)}</strong>
+                    <span class="badge badge-rank-1">${p.total_points} pts</span>
+                  </div>
+                  <div style="margin-top: 6px;">${roleBadgeHtml(p.role)}</div>
+                  <div style="font-size: 0.8rem; color: var(--muted); margin-top: 4px;">${escapeHtml(p.player_id)} &bull; ${escapeHtml(p.country)}</div>
+                </div>
+                <button class="btn btn-danger btn-sm" onclick="removePlayer('${escapeHtml(p.player_id)}')">Remove</button>
+              </div>
+            `);
+          } else {
+            slotsHtml.push(`
+              <div class="squad-slot empty">
+                <strong>Empty Slot #${i + 1}</strong>
+                <span style="font-size: 0.8rem;">Select a player below</span>
+              </div>
+            `);
+          }
+        }
+        slotsEl.innerHTML = slotsHtml.join("");
 
         const select = document.getElementById("add-player-id");
         const selectedIds = new Set((team.players || []).map((p) => p.player_id));
@@ -120,21 +149,23 @@
           ? available.map((p) => `<option value="${escapeHtml(p.player_id)}">${escapeHtml(p.player_id)} - ${escapeHtml(p.name)} (${escapeHtml(p.role)})</option>`).join("")
           : '<option value="">All catalog players are already selected</option>';
 
+        const rounds = team.rounds || [];
+        document.getElementById("roster-head-row").innerHTML =
+          `<th>Player</th><th>Role</th>` +
+          rounds.map((r) => `<th>${escapeHtml(r)}</th>`).join("") +
+          `<th>Total</th>`;
+
         const tbody = document.getElementById("roster-table-body");
         if (!team.players.length) {
-          tbody.innerHTML = '<tr><td colspan="6" class="empty-state">No players in this team yet.</td></tr>';
+          tbody.innerHTML = `<tr><td colspan="${rounds.length + 3}" class="empty-state">No players in this team yet.</td></tr>`;
         } else {
           tbody.innerHTML = team.players
             .map((p) => `
               <tr>
-                <td><strong>${escapeHtml(p.player_id)}</strong></td>
-                <td>${escapeHtml(p.name)}</td>
-                <td><span class="badge">${escapeHtml(p.role)}</span></td>
-                <td>${escapeHtml(p.country)}</td>
+                <td><strong>${escapeHtml(p.player_id)}</strong> - ${escapeHtml(p.name)}</td>
+                <td>${roleBadgeHtml(p.role)}</td>
+                ${rounds.map((r) => `<td>${(p.round_points && p.round_points[r]) ?? 0}</td>`).join("")}
                 <td><strong>${p.total_points}</strong></td>
-                <td>
-                  <button class="btn btn-danger btn-sm" onclick="removePlayer('${escapeHtml(p.player_id)}')">Remove</button>
-                </td>
               </tr>
             `)
             .join("");

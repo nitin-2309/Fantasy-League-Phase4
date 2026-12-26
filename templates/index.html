@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Fantasy League Points Calculator - Dashboard</title>
-  <link rel="stylesheet" href="/public/css/style.css" />
+  <link rel="stylesheet" href="/public/css/style.css?v=3" />
 </head>
 <body>
   <header class="navbar">
@@ -61,6 +61,14 @@
       </div>
     </section>
 
+    <section class="card" id="top-performers-card" style="display: none;">
+      <div class="card-title">
+        <span id="top-performers-title">&#11088; Latest Matchday Top Performers</span>
+        <a href="/statistics" class="btn btn-secondary btn-sm">Full Scorecards</a>
+      </div>
+      <div class="performer-strip" id="top-performers-strip"></div>
+    </section>
+
     <div class="grid-2">
       <section class="card">
         <div class="card-title">
@@ -87,7 +95,7 @@
       <section class="card">
         <div class="card-title">
           <span>&#128202; Official Scoring Matrix</span>
-          <a href="/points" class="btn btn-secondary btn-sm">Try Calculator</a>
+          <a href="/points" class="btn btn-secondary btn-sm">Interactive Calculator</a>
         </div>
         <div class="table-wrap" style="margin-bottom: 16px;">
           <table>
@@ -115,7 +123,7 @@
     Fantasy League Points Calculator &bull; Cricket Stadium Edition (Flask + MongoDB)
   </footer>
 
-  <script src="/public/js/app.js"></script>
+  <script src="/public/js/app.js?v=3"></script>
   <script>
     async function loadDashboard() {
       try {
@@ -125,6 +133,34 @@
         document.getElementById("stat-teams").textContent = data.total_teams;
         document.getElementById("stat-round").textContent =
           `${data.current_round} (${data.total_rounds} played)`;
+
+        if (data.total_rounds > 0) {
+          document.getElementById("demo-launch-btn").innerHTML = "&#9889; Simulate Next Matchday";
+        }
+
+        const performersCard = document.getElementById("top-performers-card");
+        const performersStrip = document.getElementById("top-performers-strip");
+        if (data.top_performers && data.top_performers.length) {
+          performersCard.style.display = "block";
+          document.getElementById("top-performers-title").textContent =
+            `Top Performers — ${data.current_round}`;
+          performersStrip.innerHTML = data.top_performers
+            .map((p) => `
+              <div class="performer-card">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                  <strong>${escapeHtml(p.player_name)}</strong>
+                  <span class="badge badge-rank-1">${p.points} pts</span>
+                </div>
+                <div style="margin: 4px 0;">${roleBadgeHtml(p.role)}</div>
+                <div style="font-size: 0.82rem; color: var(--muted);">
+                  Runs: ${p.runs} &bull; Wkts: ${p.wickets} &bull; Catches: ${p.catches}
+                </div>
+              </div>
+            `)
+            .join("");
+        } else {
+          performersCard.style.display = "none";
+        }
 
         const previewBody = document.getElementById("leaderboard-preview-body");
         if (!data.leaderboard_preview.length) {

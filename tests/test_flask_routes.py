@@ -204,6 +204,10 @@ class TestFlaskRoutes(unittest.TestCase):
         self.assertEqual(data["players_simulated"], 15)
         self.assertEqual(data["summary"]["total_teams"], 3)
 
+        hist_resp = self.client.get("/api/players/P001/history")
+        self.assertEqual(hist_resp.status_code, 200)
+        self.assertEqual(len(hist_resp.get_json()["history"]), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

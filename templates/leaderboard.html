@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Leaderboard - Fantasy League Points Calculator</title>
-  <link rel="stylesheet" href="/public/css/style.css" />
+  <link rel="stylesheet" href="/public/css/style.css?v=3" />
 </head>
 <body>
   <header class="navbar">
@@ -30,16 +30,15 @@
     <div class="page-header">
       <div>
         <h1>&#127942; Championship Leaderboard</h1>
-        <p class="page-subtitle">Cumulative and round-wise franchise standings powered by LeagueEngine.</p>
-      </div>
-      <div>
-        <select id="round-select" style="padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.94rem; font-weight: 600;">
-          <option value="">Overall Cumulative Standings</option>
-        </select>
+        <p class="page-subtitle">Switch between overall and round-wise standings with a single click.</p>
       </div>
     </div>
 
     <div id="leaderboard-alert" class="alert"></div>
+
+    <div class="pill-bar" id="round-pills">
+      <button type="button" class="filter-pill active" onclick="selectRound('')">Overall Cumulative</button>
+    </div>
 
     <section id="podium-section" class="podium-grid"></section>
 
@@ -54,12 +53,13 @@
               <th>Rank</th>
               <th>Franchise Name</th>
               <th>Manager</th>
-              <th>Squad Size</th>
-              <th>Total Points</th>
+              <th>Squad</th>
+              <th style="min-width: 160px;">Score Progress</th>
+              <th>Points</th>
             </tr>
           </thead>
           <tbody id="leaderboard-body">
-            <tr><td colspan="5" class="empty-state">Loading leaderboard...</td></tr>
+            <tr><td colspan="6" class="empty-state">Loading leaderboard...</td></tr>
           </tbody>
         </table>
       </div>
@@ -70,23 +70,30 @@
     Fantasy League Points Calculator &bull; Cricket Stadium Edition (Flask + MongoDB)
   </footer>
 
-  <script src="/public/js/app.js"></script>
+  <script src="/public/js/app.js?v=3"></script>
   <script>
+    let activeRound = "";
+
+    function selectRound(roundName) {
+      activeRound = roundName;
+      loadLeaderboard();
+    }
+
     async function loadLeaderboard() {
-      const roundSelect = document.getElementById("round-select");
-      const selectedRound = roundSelect.value;
-      const url = selectedRound ? `/api/leaderboard?round=${encodeURIComponent(selectedRound)}` : "/api/leaderboard";
+      const url = activeRound ? `/api/leaderboard?round=${encodeURIComponent(activeRound)}` : "/api/leaderboard";
 
       try {
         const data = await apiRequest(url);
         const rounds = data.rounds || [];
-        const currentVal = roundSelect.value;
-        roundSelect.innerHTML = '<option value="">Overall Cumulative Standings</option>' +
-          rounds.map((r) => `<option value="${escapeHtml(r.round_name)}">${escapeHtml(r.round_name)}</option>`).join("");
-        roundSelect.value = currentVal;
+        const pillsEl = document.getElementById("round-pills");
+        pillsEl.innerHTML =
+          `<button type="button" class="filter-pill ${activeRound === "" ? "active" : ""}" onclick="selectRound('')">Overall Cumulative</button>` +
+          rounds
+            .map((r) => `<button type="button" class="filter-pill ${activeRound === r.round_name ? "active" : ""}" onclick="selectRound('${escapeHtml(r.round_name)}')">${escapeHtml(r.round_name)}</button>`)
+            .join("");
 
-        document.getElementById("standings-title").textContent = selectedRound
-          ? `${selectedRound} Standings`
+        document.getElementById("standings-title").textContent = activeRound
+          ? `${activeRound} Standings`
           : "Overall Cumulative Standings";
 
         const rows = data.leaderboard || [];
@@ -94,7 +101,7 @@
         if (!rows.length) {
           podium.innerHTML = "";
           document.getElementById("leaderboard-body").innerHTML =
-            '<tr><td colspan="5" class="empty-state">No fantasy teams registered yet.</td></tr>';
+            '<tr><td colspan="6" class="empty-state">No fantasy teams registered yet.</td></tr>';
           return;
         }
 
@@ -104,30 +111,38 @@
           .map((r) => `
             <div class="podium-card rank-${r.rank <= 3 ? r.rank : 3}">
               <div class="podium-rank">${medals[r.rank] || `Rank #${r.rank}`}</div>
-              <div class="podium-team">${escapeHtml(r.team_name)}</div>
+              <div class="podium-team"><a href="/team-details?team_id=${r.team_id}" style="text-decoration: none; color: inherit;">${escapeHtml(r.team_name)}</a></div>
               <div class="podium-owner">Manager: ${escapeHtml(r.username)} &bull; ${r.player_count}/5 players</div>
               <div class="podium-points">${r.points} <span style="font-size: 0.9rem; font-weight: 600; color: var(--muted);">pts</span></div>
             </div>
           `)
           .join("");
 
+        const maxPts = Math.max(1, ...rows.map((r) => r.points));
         document.getElementById("leaderboard-body").innerHTML = rows
-          .map((r) => `
-            <tr>
-              <td><span class="badge ${r.rank === 1 ? "badge-rank-1" : ""}">#${r.rank}</span></td>
-              <td><a href="/team-details?team_id=${r.team_id}"><strong>${escapeHtml(r.team_name)}</strong></a></td>
-              <td>${escapeHtml(r.username)}</td>
-              <td>${r.player_count} / 5</td>
-              <td><strong>${r.points}</strong></td>
-            </tr>
-          `)
+          .map((r) => {
+            const pct = Math.max(0, Math.round((r.points / maxPts) * 100));
+            return `
+              <tr>
+                <td><span class="badge ${r.rank === 1 ? "badge-rank-1" : ""}">#${r.rank}</span></td>
+                <td><a href="/team-details?team_id=${r.team_id}"><strong>${escapeHtml(r.team_name)}</strong></a></td>
+                <td>${escapeHtml(r.username)}</td>
+                <td>${r.player_count} / 5</td>
+                <td>
+                  <div class="progress-bar">
+                    <div class="progress-fill ${r.rank === 1 ? "gold" : ""}" style="width: ${pct}%"></div>
+                  </div>
+                </td>
+                <td><strong>${r.points}</strong></td>
+              </tr>
+            `;
+          })
           .join("");
       } catch (err) {
         showAlert("leaderboard-alert", err.message, "error");
       }
     }
 
-    document.getElementById("round-select").addEventListener("change", loadLeaderboard);
     document.addEventListener("DOMContentLoaded", loadLeaderboard);
   </script>
 </body>

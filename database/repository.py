@@ -792,15 +792,39 @@ class FantasyRepository:
         users = self.get_all_users()
         rounds = self.get_rounds()
         leaderboard = self.get_leaderboard()
+        current_round = rounds[-1]["round_name"] if rounds else "No rounds played yet"
+        top_performers = (
+            self.get_round_statistics(round_name=current_round)[:3]
+            if rounds
+            else []
+        )
         return {
             "total_users": len(users),
             "total_players": len(engine.catalog.get_all_players()),
             "total_teams": len(engine.get_all_teams()),
             "total_rounds": len(rounds),
-            "current_round": rounds[-1]["round_name"] if rounds else "No rounds played yet",
+            "current_round": current_round,
             "max_team_size": FantasyTeam.MAX_PLAYERS,
             "scoring_rules": engine.scoring_rule.rules,
             "leaderboard_preview": leaderboard[:5],
+            "top_performers": top_performers,
+        }
+
+    def get_player_history(self, player_id):
+        player = self.get_player(player_id)
+        clean_id = player["player_id"]
+        engine = self.load_engine()
+        rounds = engine.points_calculator.get_rounds()
+        history = []
+        for r in rounds:
+            stats = engine.points_calculator.round_stats.get(r, {}).get(clean_id)
+            if stats is not None:
+                pts = engine.points_calculator.get_player_round_points(r, clean_id)
+                history.append({"round_name": r, "stats": stats, "points": pts})
+        return {
+            "player": player,
+            "total_points": engine.points_calculator.get_player_total_points(clean_id),
+            "history": history,
         }
 
     def setup_demo_league(self):

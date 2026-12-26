@@ -22,6 +22,12 @@ def get_player(player_id):
     return jsonify({"player": player}), 200
 
 
+@player_bp.get("/api/players/<player_id>/history")
+def get_player_history(player_id):
+    data = get_repo().get_player_history(player_id)
+    return jsonify(data), 200
+
+
 @player_bp.post("/api/players")
 def add_player():
     data = get_request_data()

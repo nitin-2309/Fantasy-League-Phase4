@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Points Calculator - Fantasy League Points Calculator</title>
-  <link rel="stylesheet" href="/public/css/style.css" />
+  <link rel="stylesheet" href="/public/css/style.css?v=3" />
 </head>
 <body>
   <header class="navbar">
@@ -29,8 +29,8 @@
   <main class="container">
     <div class="page-header">
       <div>
-        <h1>Points Calculator &amp; Breakdown</h1>
-        <p class="page-subtitle">Calculate player fantasy points using the active ScoringRule and PointsCalculator.</p>
+        <h1>Interactive Points Simulator</h1>
+        <p class="page-subtitle">Drag sliders or pick a matchday archetype to calculate live fantasy points via PointsCalculator.</p>
       </div>
     </div>
 
@@ -38,50 +38,81 @@
 
     <div class="grid-2">
       <section class="card">
-        <div class="card-title">Calculate Player Points</div>
+        <div class="card-title">
+          <span>Match Performance Sliders</span>
+        </div>
+
+        <div class="pill-bar">
+          <button type="button" class="preset-chip" onclick="applyCalcPreset('anchor')">&#127951; Anchor 75*</button>
+          <button type="button" class="preset-chip" onclick="applyCalcPreset('century')">&#127942; Century</button>
+          <button type="button" class="preset-chip" onclick="applyCalcPreset('bowler')">&#127919; 4-Wkt Spell</button>
+          <button type="button" class="preset-chip" onclick="applyCalcPreset('allrounder')">&#9889; All-Rounder</button>
+          <button type="button" class="preset-chip" onclick="applyCalcPreset('duck')">&#129414; Duck</button>
+        </div>
+
         <form id="calc-points-form">
-          <div class="form-grid">
-            <div class="form-group">
-              <label for="calc_runs">Runs</label>
-              <input type="number" id="calc_runs" min="0" value="55" required />
-            </div>
-            <div class="form-group">
-              <label for="calc_fours">Fours</label>
-              <input type="number" id="calc_fours" min="0" value="6" required />
-            </div>
-            <div class="form-group">
-              <label for="calc_sixes">Sixes</label>
-              <input type="number" id="calc_sixes" min="0" value="2" required />
-            </div>
-            <div class="form-group">
-              <label for="calc_wickets">Wickets</label>
-              <input type="number" id="calc_wickets" min="0" value="1" required />
-            </div>
-            <div class="form-group">
-              <label for="calc_catches">Catches</label>
-              <input type="number" id="calc_catches" min="0" value="1" required />
-            </div>
-            <div class="form-group">
-              <label for="calc_stumpings">Stumpings</label>
-              <input type="number" id="calc_stumpings" min="0" value="0" required />
-            </div>
-            <div class="form-group">
-              <label for="calc_run_outs">Run Outs</label>
-              <input type="number" id="calc_run_outs" min="0" value="0" required />
+          <div class="form-group">
+            <label for="calc_runs">Runs</label>
+            <div class="slider-row">
+              <input type="range" id="range_runs" min="0" max="150" value="55" oninput="syncStat('runs', this.value)" />
+              <input type="number" id="calc_runs" min="0" value="55" oninput="syncRange('runs', this.value)" />
             </div>
           </div>
+          <div class="form-group">
+            <label for="calc_fours">Fours</label>
+            <div class="slider-row">
+              <input type="range" id="range_fours" min="0" max="20" value="6" oninput="syncStat('fours', this.value)" />
+              <input type="number" id="calc_fours" min="0" value="6" oninput="syncRange('fours', this.value)" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="calc_sixes">Sixes</label>
+            <div class="slider-row">
+              <input type="range" id="range_sixes" min="0" max="12" value="2" oninput="syncStat('sixes', this.value)" />
+              <input type="number" id="calc_sixes" min="0" value="2" oninput="syncRange('sixes', this.value)" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="calc_wickets">Wickets</label>
+            <div class="slider-row">
+              <input type="range" id="range_wickets" min="0" max="6" value="1" oninput="syncStat('wickets', this.value)" />
+              <input type="number" id="calc_wickets" min="0" value="1" oninput="syncRange('wickets', this.value)" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="calc_catches">Catches</label>
+            <div class="slider-row">
+              <input type="range" id="range_catches" min="0" max="5" value="1" oninput="syncStat('catches', this.value)" />
+              <input type="number" id="calc_catches" min="0" value="1" oninput="syncRange('catches', this.value)" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="calc_stumpings">Stumpings</label>
+            <div class="slider-row">
+              <input type="range" id="range_stumpings" min="0" max="4" value="0" oninput="syncStat('stumpings', this.value)" />
+              <input type="number" id="calc_stumpings" min="0" value="0" oninput="syncRange('stumpings', this.value)" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="calc_run_outs">Run Outs</label>
+            <div class="slider-row">
+              <input type="range" id="range_run_outs" min="0" max="4" value="0" oninput="syncStat('run_outs', this.value)" />
+              <input type="number" id="calc_run_outs" min="0" value="0" oninput="syncRange('run_outs', this.value)" />
+            </div>
+          </div>
+
           <label class="checkbox-row">
-            <input type="checkbox" id="calc_played" checked />
+            <input type="checkbox" id="calc_played" checked onchange="calculatePoints()" />
             Player played in match (duck penalty applies if runs = 0)
           </label>
-          <button type="submit" class="btn btn-primary">Calculate Points</button>
+          <button type="submit" class="btn btn-primary">Recalculate</button>
         </form>
       </section>
 
       <section class="card">
         <div class="card-title">
-          <span>Calculation Breakdown</span>
-          <span class="badge badge-rank-1" id="total-points-badge">Total: -</span>
+          <span>Live Calculation Breakdown</span>
+          <span class="live-preview-pill" id="total-points-badge">Total: -</span>
         </div>
         <div class="table-wrap">
           <table>
@@ -94,7 +125,7 @@
               </tr>
             </thead>
             <tbody id="breakdown-body">
-              <tr><td colspan="4" class="empty-state">Submit stats to view breakdown.</td></tr>
+              <tr><td colspan="4" class="empty-state">Adjust sliders to view live breakdown.</td></tr>
             </tbody>
           </table>
         </div>
@@ -103,22 +134,52 @@
   </main>
 
   <footer class="footer">
-    Fantasy League Points Calculator &bull; Phase 4 Flask + PostgreSQL Integration
+    Fantasy League Points Calculator &bull; Cricket Stadium Edition (Flask + MongoDB)
   </footer>
 
-  <script src="/public/js/app.js"></script>
+  <script src="/public/js/app.js?v=3"></script>
   <script>
+    const CALC_PRESETS = {
+      anchor: { runs: 75, fours: 8, sixes: 2, wickets: 0, catches: 1, stumpings: 0, run_outs: 0, played: true },
+      century: { runs: 112, fours: 12, sixes: 5, wickets: 0, catches: 1, stumpings: 0, run_outs: 0, played: true },
+      bowler: { runs: 4, fours: 0, sixes: 0, wickets: 4, catches: 1, stumpings: 0, run_outs: 1, played: true },
+      allrounder: { runs: 52, fours: 4, sixes: 3, wickets: 2, catches: 2, stumpings: 0, run_outs: 0, played: true },
+      duck: { runs: 0, fours: 0, sixes: 0, wickets: 0, catches: 0, stumpings: 0, run_outs: 0, played: true },
+    };
+
+    function syncStat(field, value) {
+      document.getElementById(`calc_${field}`).value = value;
+      calculatePoints();
+    }
+
+    function syncRange(field, value) {
+      const range = document.getElementById(`range_${field}`);
+      if (range) range.value = Math.min(Number(range.max), Math.max(0, Number(value || 0)));
+      calculatePoints();
+    }
+
+    function applyCalcPreset(key) {
+      const p = CALC_PRESETS[key];
+      if (!p) return;
+      for (const field of ["runs", "fours", "sixes", "wickets", "catches", "stumpings", "run_outs"]) {
+        document.getElementById(`calc_${field}`).value = p[field];
+        document.getElementById(`range_${field}`).value = p[field];
+      }
+      document.getElementById("calc_played").checked = p.played;
+      calculatePoints();
+    }
+
     async function calculatePoints(e) {
       if (e) e.preventDefault();
       hideAlert("points-alert");
       const payload = {
-        runs: Number(document.getElementById("calc_runs").value),
-        fours: Number(document.getElementById("calc_fours").value),
-        sixes: Number(document.getElementById("calc_sixes").value),
-        wickets: Number(document.getElementById("calc_wickets").value),
-        catches: Number(document.getElementById("calc_catches").value),
-        stumpings: Number(document.getElementById("calc_stumpings").value),
-        run_outs: Number(document.getElementById("calc_run_outs").value),
+        runs: Number(document.getElementById("calc_runs").value || 0),
+        fours: Number(document.getElementById("calc_fours").value || 0),
+        sixes: Number(document.getElementById("calc_sixes").value || 0),
+        wickets: Number(document.getElementById("calc_wickets").value || 0),
+        catches: Number(document.getElementById("calc_catches").value || 0),
+        stumpings: Number(document.getElementById("calc_stumpings").value || 0),
+        run_outs: Number(document.getElementById("calc_run_outs").value || 0),
         played: document.getElementById("calc_played").checked,
       };
       try {

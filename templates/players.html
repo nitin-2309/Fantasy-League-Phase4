@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Players - Fantasy League Points Calculator</title>
-  <link rel="stylesheet" href="/public/css/style.css" />
+  <link rel="stylesheet" href="/public/css/style.css?v=3" />
 </head>
 <body>
   <header class="navbar">
@@ -30,14 +30,18 @@
     <div class="page-header">
       <div>
         <h1>Player Catalogue</h1>
-        <p class="page-subtitle">Add, inspect, and manage players available for fantasy selection.</p>
+        <p class="page-subtitle">Filter by role, click any player to inspect their matchday scorecard, or add new players.</p>
       </div>
+      <button type="button" class="btn btn-gold" onclick="toggleAddPanel()">+ Add New Player</button>
     </div>
 
     <div id="player-alert" class="alert"></div>
 
-    <section class="card">
-      <div class="card-title">Add New Player</div>
+    <section class="card hidden" id="add-player-panel">
+      <div class="card-title">
+        <span>Add New Player to Catalogue</span>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="toggleAddPanel()">Close</button>
+      </div>
       <form id="add-player-form" action="/api/players" method="post">
         <div class="form-grid">
           <div class="form-group">
@@ -82,14 +86,21 @@
             </select>
           </div>
         </div>
-        <button type="submit" class="btn btn-primary">Add Player</button>
+        <button type="submit" class="btn btn-primary">Save Player</button>
       </form>
     </section>
 
     <section class="card">
       <div class="card-title">
         <span>Available Players (<span id="player-count">0</span>)</span>
-        <input type="text" id="player-search" placeholder="Search by ID, name, or role..." style="padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.88rem;" />
+        <input type="text" id="player-search" placeholder="Search by ID, name, country..." style="padding: 7px 12px; border: 1px solid var(--border); border-radius: 999px; font-size: 0.88rem;" />
+      </div>
+      <div class="pill-bar" id="catalog-role-pills">
+        <button type="button" class="filter-pill active" data-role="ALL">All</button>
+        <button type="button" class="filter-pill" data-role="Batsman">Batsmen</button>
+        <button type="button" class="filter-pill" data-role="Bowler">Bowlers</button>
+        <button type="button" class="filter-pill" data-role="All-Rounder">All-Rounders</button>
+        <button type="button" class="filter-pill" data-role="Wicketkeeper">Wicketkeepers</button>
       </div>
       <div class="table-wrap">
         <table>
@@ -102,45 +113,77 @@
               <th>Role</th>
               <th>Batting</th>
               <th>Bowling</th>
-              <th>Status</th>
-              <th>Action</th>
+              <th>Actions</th>
             </tr>
           </thead>
           <tbody id="players-table-body">
-            <tr><td colspan="9" class="empty-state">Loading players...</td></tr>
+            <tr><td colspan="8" class="empty-state">Loading players...</td></tr>
           </tbody>
         </table>
       </div>
     </section>
   </main>
 
+  <div class="modal-backdrop" id="player-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <h2 id="modal-player-name" style="color: var(--primary);">Player Profile</h2>
+          <p id="modal-player-meta" style="color: var(--muted); font-size: 0.9rem;"></p>
+        </div>
+        <button type="button" class="modal-close" onclick="closePlayerModal()">&times;</button>
+      </div>
+      <div id="modal-player-body">Loading...</div>
+    </div>
+  </div>
+
   <footer class="footer">
-    Fantasy League Points Calculator &bull; Phase 4 Flask + PostgreSQL Integration
+    Fantasy League Points Calculator &bull; Cricket Stadium Edition (Flask + MongoDB)
   </footer>
 
-  <script src="/public/js/app.js"></script>
+  <script src="/public/js/app.js?v=3"></script>
   <script>
     let allPlayers = [];
+    let activeRole = "ALL";
+
+    function toggleAddPanel() {
+      document.getElementById("add-player-panel").classList.toggle("hidden");
+    }
+
+    function applyPlayerFilters() {
+      const q = document.getElementById("player-search").value.trim().toLowerCase();
+      const filtered = allPlayers.filter((p) => {
+        const matchesRole = activeRole === "ALL" || p.role.toLowerCase() === activeRole.toLowerCase();
+        const matchesQuery =
+          !q ||
+          p.player_id.toLowerCase().includes(q) ||
+          p.name.toLowerCase().includes(q) ||
+          p.country.toLowerCase().includes(q) ||
+          p.team.toLowerCase().includes(q);
+        return matchesRole && matchesQuery;
+      });
+      renderPlayers(filtered);
+    }
 
     function renderPlayers(players) {
       document.getElementById("player-count").textContent = players.length;
       const tbody = document.getElementById("players-table-body");
       if (!players.length) {
-        tbody.innerHTML = '<tr><td colspan="9" class="empty-state">No players in catalog.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" class="empty-state">No matching players found.</td></tr>';
         return;
       }
       tbody.innerHTML = players
         .map((p) => `
           <tr>
             <td><strong>${escapeHtml(p.player_id)}</strong></td>
-            <td>${escapeHtml(p.name)}</td>
+            <td><a href="javascript:void(0)" onclick="inspectPlayer('${escapeHtml(p.player_id)}')"><strong>${escapeHtml(p.name)}</strong></a></td>
             <td>${escapeHtml(p.country)}</td>
             <td>${escapeHtml(p.team)}</td>
-            <td><span class="badge">${escapeHtml(p.role)}</span></td>
+            <td>${roleBadgeHtml(p.role)}</td>
             <td>${escapeHtml(p.batting_style)}</td>
             <td>${escapeHtml(p.bowling_style)}</td>
-            <td><span class="badge badge-success">${escapeHtml(p.status)}</span></td>
-            <td>
+            <td class="quick-actions">
+              <button class="btn btn-secondary btn-sm" onclick="inspectPlayer('${escapeHtml(p.player_id)}')">Stats</button>
               <button class="btn btn-danger btn-sm" onclick="deletePlayer('${escapeHtml(p.player_id)}')">Remove</button>
             </td>
           </tr>
@@ -148,11 +191,57 @@
         .join("");
     }
 
+    async function inspectPlayer(playerId) {
+      const modal = document.getElementById("player-modal");
+      modal.classList.add("open");
+      document.getElementById("modal-player-body").innerHTML = "Loading player scorecard...";
+      try {
+        const res = await apiRequest(`/api/players/${encodeURIComponent(playerId)}/history`);
+        const p = res.player;
+        document.getElementById("modal-player-name").textContent = `${p.name} (${p.player_id})`;
+        document.getElementById("modal-player-meta").innerHTML =
+          `${roleBadgeHtml(p.role)} &bull; ${escapeHtml(p.team)} (${escapeHtml(p.country)}) &bull; Total: <strong>${res.total_points} pts</strong>`;
+
+        if (!res.history.length) {
+          document.getElementById("modal-player-body").innerHTML =
+            `<p style="color: var(--muted);">No round performances recorded yet for ${escapeHtml(p.name)}.</p>`;
+          return;
+        }
+        document.getElementById("modal-player-body").innerHTML = `
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Round</th><th>Runs</th><th>4s/6s</th><th>Wkts</th><th>Catches</th><th>Points</th></tr>
+              </thead>
+              <tbody>
+                ${res.history.map((h) => `
+                  <tr>
+                    <td><span class="badge">${escapeHtml(h.round_name)}</span></td>
+                    <td>${h.stats.runs}</td>
+                    <td>${h.stats.fours}/${h.stats.sixes}</td>
+                    <td>${h.stats.wickets}</td>
+                    <td>${h.stats.catches}</td>
+                    <td><strong>${h.points}</strong></td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } catch (err) {
+        document.getElementById("modal-player-body").innerHTML = `<p style="color: var(--danger);">${escapeHtml(err.message)}</p>`;
+      }
+    }
+
+    function closePlayerModal() {
+      document.getElementById("player-modal").classList.remove("open");
+    }
+
     async function loadPlayers() {
       try {
         const data = await apiRequest("/api/players");
         allPlayers = data.players || [];
-        renderPlayers(allPlayers);
+        applyPlayerFilters();
       } catch (err) {
         showAlert("player-alert", err.message, "error");
       }
@@ -171,16 +260,16 @@
       }
     }
 
-    document.getElementById("player-search").addEventListener("input", (e) => {
-      const q = e.target.value.trim().toLowerCase();
-      const filtered = allPlayers.filter((p) =>
-        p.player_id.toLowerCase().includes(q) ||
-        p.name.toLowerCase().includes(q) ||
-        p.role.toLowerCase().includes(q) ||
-        p.country.toLowerCase().includes(q)
-      );
-      renderPlayers(filtered);
+    document.querySelectorAll("#catalog-role-pills .filter-pill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#catalog-role-pills .filter-pill").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeRole = btn.dataset.role;
+        applyPlayerFilters();
+      });
     });
+
+    document.getElementById("player-search").addEventListener("input", applyPlayerFilters);
 
     document.getElementById("add-player-form").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -194,10 +283,15 @@
         });
         showAlert("player-alert", res.message, "success");
         e.target.reset();
+        toggleAddPanel();
         loadPlayers();
       } catch (err) {
         showAlert("player-alert", err.message, "error");
       }
+    });
+
+    document.getElementById("player-modal").addEventListener("click", (e) => {
+      if (e.target.id === "player-modal") closePlayerModal();
     });
 
     document.addEventListener("DOMContentLoaded", loadPlayers);

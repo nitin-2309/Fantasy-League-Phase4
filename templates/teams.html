@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Fantasy Teams - Fantasy League Points Calculator</title>
-  <link rel="stylesheet" href="/public/css/style.css" />
+  <link rel="stylesheet" href="/public/css/style.css?v=3" />
 </head>
 <body>
   <header class="navbar">
@@ -29,64 +29,65 @@
   <main class="container">
     <div class="page-header">
       <div>
-        <h1>Fantasy Teams</h1>
-        <p class="page-subtitle">View all registered fantasy teams, squad sizes, and total points.</p>
+        <h1>Fantasy Franchises (<span id="teams-count">0</span>)</h1>
+        <p class="page-subtitle">Inspect franchise squads, track squad completion, and manage rosters.</p>
       </div>
-      <a href="/create-team" class="btn btn-primary">+ Create Fantasy Team</a>
+      <a href="/create-team" class="btn btn-gold">+ Build New Squad</a>
     </div>
 
     <div id="teams-alert" class="alert"></div>
 
-    <section class="card">
-      <div class="card-title">Registered Teams (<span id="teams-count">0</span>)</div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Team Name</th>
-              <th>Owner</th>
-              <th>Squad Size</th>
-              <th>Selected Players</th>
-              <th>Total Points</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody id="teams-table-body">
-            <tr><td colspan="6" class="empty-state">Loading teams...</td></tr>
-          </tbody>
-        </table>
-      </div>
+    <section id="franchise-grid" class="franchise-grid">
+      <div class="card empty-state">Loading franchises...</div>
     </section>
   </main>
 
   <footer class="footer">
-    Fantasy League Points Calculator &bull; Phase 4 Flask + PostgreSQL Integration
+    Fantasy League Points Calculator &bull; Cricket Stadium Edition (Flask + MongoDB)
   </footer>
 
-  <script src="/public/js/app.js"></script>
+  <script src="/public/js/app.js?v=3"></script>
   <script>
     async function loadTeams() {
       try {
         const data = await apiRequest("/api/teams");
         const teams = data.teams || [];
         document.getElementById("teams-count").textContent = teams.length;
-        const tbody = document.getElementById("teams-table-body");
+        const grid = document.getElementById("franchise-grid");
         if (!teams.length) {
-          tbody.innerHTML = '<tr><td colspan="6" class="empty-state">No fantasy teams created yet.</td></tr>';
+          grid.innerHTML =
+            '<div class="card empty-state">No fantasy teams created yet. <a href="/create-team">Create your first team</a> or launch the Demo Matchday from the Dashboard!</div>';
           return;
         }
-        tbody.innerHTML = teams
+        grid.innerHTML = teams
           .map((t) => {
-            const playerNames = (t.players || []).map((p) => `${p.player_id} (${p.name})`).join(", ");
+            const pct = Math.round((t.player_count / t.max_players) * 100);
+            const chips = (t.players || [])
+              .map((p) => `<span class="player-chip">${escapeHtml(p.player_id)} ${escapeHtml(p.name)}</span>`)
+              .join("");
             return `
-              <tr>
-                <td><strong>${escapeHtml(t.team_name)}</strong></td>
-                <td>${escapeHtml(t.username)}</td>
-                <td>${t.player_count} / ${t.max_players}</td>
-                <td>${escapeHtml(playerNames || "No players selected")}</td>
-                <td><strong>${t.total_points}</strong></td>
-                <td><a href="/team-details?team_id=${t.team_id}" class="btn btn-secondary btn-sm">Manage / Details</a></td>
-              </tr>
+              <article class="franchise-card">
+                <div class="franchise-header">
+                  <div>
+                    <h2 style="font-size: 1.2rem; color: var(--primary);">${escapeHtml(t.team_name)}</h2>
+                    <div style="font-size: 0.86rem; color: var(--muted);">Manager: <strong>${escapeHtml(t.username)}</strong></div>
+                  </div>
+                  <div class="franchise-points">${t.total_points} <span style="font-size: 0.8rem; color: var(--muted);">pts</span></div>
+                </div>
+                <div>
+                  <div style="display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--muted); margin-bottom: 4px;">
+                    <span>Squad Completion</span>
+                    <strong>${t.player_count} / ${t.max_players}</strong>
+                  </div>
+                  <div class="progress-bar">
+                    <div class="progress-fill ${pct === 100 ? "gold" : ""}" style="width: ${pct}%"></div>
+                  </div>
+                </div>
+                <div class="chip-list">${chips || '<span style="color: var(--muted); font-size: 0.85rem;">No players selected</span>'}</div>
+                <div style="margin-top: auto; padding-top: 6px;">
+                  <a href="/team-details?team_id=${t.team_id}" class="btn btn-primary btn-sm" style="width: 100%;">Manage Squad &amp; Breakdown</a>
+                </div>
+              </article>
             `;
           })
           .join("");
