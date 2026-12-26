@@ -195,6 +195,15 @@ class TestFlaskRoutes(unittest.TestCase):
         self.assertEqual(lb[2]["rank"], 3)
         self.assertEqual(lb[2]["points"], 0)
 
+    def test_demo_matchday_setup(self):
+        resp = self.client.post("/api/demo/setup")
+        self.assertEqual(resp.status_code, 201)
+        data = resp.get_json()
+        self.assertEqual(data["created_teams"], 3)
+        self.assertEqual(data["round_name"], "Round 1")
+        self.assertEqual(data["players_simulated"], 15)
+        self.assertEqual(data["summary"]["total_teams"], 3)
+
 
 if __name__ == "__main__":
     unittest.main()

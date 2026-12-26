@@ -802,3 +802,37 @@ class FantasyRepository:
             "scoring_rules": engine.scoring_rule.rules,
             "leaderboard_preview": leaderboard[:5],
         }
+
+    def setup_demo_league(self):
+        self.initialize(seed_sample_players=True)
+        existing_teams = self.get_all_teams()
+        created_teams = 0
+
+        if not existing_teams:
+            demo_entries = [
+                ("Aarav", "aarav@cricketleague.in", "Royal Strikers", ["P001", "P002", "P003", "P004", "P005"]),
+                ("Diya", "diya@cricketleague.in", "Mumbai Titans", ["P006", "P007", "P008", "P009", "P010"]),
+                ("Vikram", "vikram@cricketleague.in", "Chennai Kings", ["P011", "P012", "P013", "P014", "P015"]),
+            ]
+            existing_users = {u["username"].lower(): u for u in self.get_all_users()}
+            for username, email, team_name, player_ids in demo_entries:
+                user = existing_users.get(username.lower())
+                if user is None:
+                    user = self.register_user(username, email)
+                self.create_team(user["user_id"], team_name, player_ids=player_ids)
+                created_teams += 1
+
+        rounds = self.get_rounds()
+        next_round_num = len(rounds) + 1
+        round_name = f"Round {next_round_num}"
+        while any(r["round_name"].lower() == round_name.lower() for r in rounds):
+            next_round_num += 1
+            round_name = f"Round {next_round_num}"
+
+        sim_results = self.simulate_round(round_name)
+        return {
+            "created_teams": created_teams,
+            "round_name": round_name,
+            "players_simulated": len(sim_results),
+            "summary": self.get_dashboard_summary(),
+        }

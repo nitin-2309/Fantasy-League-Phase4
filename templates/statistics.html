@@ -9,7 +9,10 @@
 <body>
   <header class="navbar">
     <div class="navbar-inner">
-      <a href="/" class="brand">Fantasy League Points Calculator</a>
+      <a href="/" class="brand">
+        <span class="brand-mark">&#127951;</span>
+        <span>Fantasy League Points Calculator</span>
+      </a>
       <ul class="nav-links">
         <li><a href="/">Dashboard</a></li>
         <li><a href="/users">Users</a></li>
@@ -26,17 +29,29 @@
   <main class="container">
     <div class="page-header">
       <div>
-        <h1>Round Statistics Management</h1>
-        <p class="page-subtitle">Record player match stats or simulate a round for all selected players.</p>
+        <h1>Matchday Statistics &amp; Simulation</h1>
+        <p class="page-subtitle">Use quick performance presets with live points preview, or simulate an entire round in one click.</p>
       </div>
-      <a href="/leaderboard" class="btn btn-secondary">View Leaderboard</a>
+      <a href="/leaderboard" class="btn btn-primary">&#127942; View Leaderboard</a>
     </div>
 
     <div id="stats-alert" class="alert"></div>
 
     <div class="grid-2">
       <section class="card">
-        <div class="card-title">Enter Player Match Statistics</div>
+        <div class="card-title">
+          <span>Enter Player Match Stats</span>
+          <span class="live-preview-pill" id="live-pts-preview">Preview: 0 pts</span>
+        </div>
+
+        <div class="pill-bar">
+          <button type="button" class="preset-chip" onclick="applyPreset('fifty')">&#128293; Explosive Fifty</button>
+          <button type="button" class="preset-chip" onclick="applyPreset('century')">&#127942; Century Knock</button>
+          <button type="button" class="preset-chip" onclick="applyPreset('five_wkts')">&#127919; 5-Wicket Haul</button>
+          <button type="button" class="preset-chip" onclick="applyPreset('allrounder')">&#9889; All-Rounder Blitz</button>
+          <button type="button" class="preset-chip" onclick="applyPreset('duck')">&#129414; Golden Duck</button>
+        </div>
+
         <form id="record-stats-form" action="/api/statistics" method="post">
           <div class="form-grid">
             <div class="form-group">
@@ -82,28 +97,28 @@
             <input type="checkbox" id="played" name="played" checked />
             Player appeared in match (applies duck penalty if runs = 0)
           </label>
-          <button type="submit" class="btn btn-primary">Record Statistics</button>
+          <button type="submit" class="btn btn-primary">Record Match Performance</button>
         </form>
       </section>
 
       <section class="card">
-        <div class="card-title">Simulate Match Round</div>
+        <div class="card-title">&#9889; Auto-Simulate Match Round</div>
         <p style="color: var(--muted); font-size: 0.92rem; margin-bottom: 14px;">
-          Automatically generate realistic match stats for every player currently selected in any fantasy team using <code>LeagueEngine.simulate_round()</code>.
+          Automatically generate realistic role-based cricket stats for every player selected in any fantasy team using <code>LeagueEngine.simulate_round()</code>.
         </p>
         <form id="simulate-round-form">
           <div class="form-group">
-            <label for="sim_round_name">Round Name</label>
-            <input type="text" id="sim_round_name" name="round_name" placeholder="e.g. Round 2" required />
+            <label for="sim_round_name">Next Round Name</label>
+            <input type="text" id="sim_round_name" name="round_name" placeholder="e.g. Round 1" required />
           </div>
-          <button type="submit" class="btn btn-secondary">Simulate Round</button>
+          <button type="submit" class="btn btn-gold">&#9889; Simulate Full Round</button>
         </form>
       </section>
     </div>
 
     <section class="card">
       <div class="card-title">
-        <span>Recorded Round Statistics</span>
+        <span>Recorded Matchday Scorecards</span>
         <select id="filter-round" style="padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px;">
           <option value="">All Rounds</option>
         </select>
@@ -132,11 +147,58 @@
   </main>
 
   <footer class="footer">
-    Fantasy League Points Calculator &bull; Phase 4 Flask + PostgreSQL Integration
+    Fantasy League Points Calculator &bull; Cricket Stadium Edition (Flask + MongoDB)
   </footer>
 
   <script src="/public/js/app.js"></script>
   <script>
+    const PRESETS = {
+      fifty: { runs: 62, fours: 7, sixes: 3, wickets: 0, catches: 1, stumpings: 0, run_outs: 0, played: true },
+      century: { runs: 108, fours: 11, sixes: 5, wickets: 0, catches: 2, stumpings: 0, run_outs: 0, played: true },
+      five_wkts: { runs: 8, fours: 1, sixes: 0, wickets: 5, catches: 1, stumpings: 0, run_outs: 1, played: true },
+      allrounder: { runs: 54, fours: 4, sixes: 3, wickets: 2, catches: 1, stumpings: 0, run_outs: 0, played: true },
+      duck: { runs: 0, fours: 0, sixes: 0, wickets: 0, catches: 0, stumpings: 0, run_outs: 0, played: true },
+    };
+
+    function getFormStats() {
+      return {
+        runs: Number(document.getElementById("runs").value || 0),
+        fours: Number(document.getElementById("fours").value || 0),
+        sixes: Number(document.getElementById("sixes").value || 0),
+        wickets: Number(document.getElementById("wickets").value || 0),
+        catches: Number(document.getElementById("catches").value || 0),
+        stumpings: Number(document.getElementById("stumpings").value || 0),
+        run_outs: Number(document.getElementById("run_outs").value || 0),
+        played: document.getElementById("played").checked,
+      };
+    }
+
+    async function updateLivePreview() {
+      try {
+        const res = await apiRequest("/api/points/calculate", {
+          method: "POST",
+          body: JSON.stringify(getFormStats()),
+        });
+        document.getElementById("live-pts-preview").textContent = `Preview: ${res.total_points} pts`;
+      } catch (_) {
+        document.getElementById("live-pts-preview").textContent = "Preview: -";
+      }
+    }
+
+    function applyPreset(key) {
+      const p = PRESETS[key];
+      if (!p) return;
+      document.getElementById("runs").value = p.runs;
+      document.getElementById("fours").value = p.fours;
+      document.getElementById("sixes").value = p.sixes;
+      document.getElementById("wickets").value = p.wickets;
+      document.getElementById("catches").value = p.catches;
+      document.getElementById("stumpings").value = p.stumpings;
+      document.getElementById("run_outs").value = p.run_outs;
+      document.getElementById("played").checked = p.played;
+      updateLivePreview();
+    }
+
     async function loadStatisticsPage() {
       try {
         const roundFilter = document.getElementById("filter-round").value;
@@ -154,10 +216,19 @@
             .join("");
         }
 
+        const rounds = roundsRes.rounds || [];
+        const suggestedRound = `Round ${rounds.length + 1}`;
+        if (!document.getElementById("sim_round_name").value) {
+          document.getElementById("sim_round_name").value = suggestedRound;
+        }
+        if (!document.getElementById("round_name").value) {
+          document.getElementById("round_name").value = suggestedRound;
+        }
+
         const filterSelect = document.getElementById("filter-round");
         const prevValue = filterSelect.value;
         filterSelect.innerHTML = '<option value="">All Rounds</option>' +
-          (roundsRes.rounds || []).map((r) => `<option value="${escapeHtml(r.round_name)}">${escapeHtml(r.round_name)}</option>`).join("");
+          rounds.map((r) => `<option value="${escapeHtml(r.round_name)}">${escapeHtml(r.round_name)}</option>`).join("");
         filterSelect.value = prevValue;
 
         const tbody = document.getElementById("stats-table-body");
@@ -186,6 +257,11 @@
       }
     }
 
+    ["runs", "fours", "sixes", "wickets", "catches", "stumpings", "run_outs", "played"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", updateLivePreview);
+      document.getElementById(id).addEventListener("change", updateLivePreview);
+    });
+
     document.getElementById("filter-round").addEventListener("change", loadStatisticsPage);
 
     document.getElementById("record-stats-form").addEventListener("submit", async (e) => {
@@ -194,16 +270,7 @@
       const payload = {
         round_name: document.getElementById("round_name").value.trim(),
         player_id: document.getElementById("player_id").value,
-        stats: {
-          runs: Number(document.getElementById("runs").value),
-          fours: Number(document.getElementById("fours").value),
-          sixes: Number(document.getElementById("sixes").value),
-          wickets: Number(document.getElementById("wickets").value),
-          catches: Number(document.getElementById("catches").value),
-          stumpings: Number(document.getElementById("stumpings").value),
-          run_outs: Number(document.getElementById("run_outs").value),
-          played: document.getElementById("played").checked,
-        },
+        stats: getFormStats(),
       };
       try {
         const res = await apiRequest("/api/statistics", {
@@ -235,14 +302,17 @@
           `Simulated ${res.round_name} for ${res.results.length} selected player(s).`,
           "success"
         );
-        e.target.reset();
+        document.getElementById("sim_round_name").value = "";
         loadStatisticsPage();
       } catch (err) {
         showAlert("stats-alert", err.message, "error");
       }
     });
 
-    document.addEventListener("DOMContentLoaded", loadStatisticsPage);
+    document.addEventListener("DOMContentLoaded", () => {
+      loadStatisticsPage();
+      updateLivePreview();
+    });
   </script>
 </body>
 </html>

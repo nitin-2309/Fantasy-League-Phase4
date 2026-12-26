@@ -9,7 +9,10 @@
 <body>
   <header class="navbar">
     <div class="navbar-inner">
-      <a href="/" class="brand">Fantasy League Points Calculator</a>
+      <a href="/" class="brand">
+        <span class="brand-mark">&#127951;</span>
+        <span>Fantasy League Points Calculator</span>
+      </a>
       <ul class="nav-links">
         <li><a href="/">Dashboard</a></li>
         <li><a href="/users">Users</a></li>
@@ -26,17 +29,19 @@
   <main class="container">
     <div class="page-header">
       <div>
-        <h1>Fantasy League Leaderboard</h1>
-        <p class="page-subtitle">Cumulative and round-wise team standings powered by LeagueEngine.</p>
+        <h1>&#127942; Championship Leaderboard</h1>
+        <p class="page-subtitle">Cumulative and round-wise franchise standings powered by LeagueEngine.</p>
       </div>
       <div>
-        <select id="round-select" style="padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.94rem;">
+        <select id="round-select" style="padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.94rem; font-weight: 600;">
           <option value="">Overall Cumulative Standings</option>
         </select>
       </div>
     </div>
 
     <div id="leaderboard-alert" class="alert"></div>
+
+    <section id="podium-section" class="podium-grid"></section>
 
     <section class="card">
       <div class="card-title">
@@ -47,8 +52,8 @@
           <thead>
             <tr>
               <th>Rank</th>
-              <th>Team Name</th>
-              <th>Owner</th>
+              <th>Franchise Name</th>
+              <th>Manager</th>
               <th>Squad Size</th>
               <th>Total Points</th>
             </tr>
@@ -62,7 +67,7 @@
   </main>
 
   <footer class="footer">
-    Fantasy League Points Calculator &bull; Phase 4 Flask + PostgreSQL Integration
+    Fantasy League Points Calculator &bull; Cricket Stadium Edition (Flask + MongoDB)
   </footer>
 
   <script src="/public/js/app.js"></script>
@@ -84,13 +89,29 @@
           ? `${selectedRound} Standings`
           : "Overall Cumulative Standings";
 
-        const tbody = document.getElementById("leaderboard-body");
         const rows = data.leaderboard || [];
+        const podium = document.getElementById("podium-section");
         if (!rows.length) {
-          tbody.innerHTML = '<tr><td colspan="5" class="empty-state">No fantasy teams registered yet.</td></tr>';
+          podium.innerHTML = "";
+          document.getElementById("leaderboard-body").innerHTML =
+            '<tr><td colspan="5" class="empty-state">No fantasy teams registered yet.</td></tr>';
           return;
         }
-        tbody.innerHTML = rows
+
+        const medals = { 1: "&#129351; 1st Place", 2: "&#129352; 2nd Place", 3: "&#129353; 3rd Place" };
+        podium.innerHTML = rows
+          .slice(0, 3)
+          .map((r) => `
+            <div class="podium-card rank-${r.rank <= 3 ? r.rank : 3}">
+              <div class="podium-rank">${medals[r.rank] || `Rank #${r.rank}`}</div>
+              <div class="podium-team">${escapeHtml(r.team_name)}</div>
+              <div class="podium-owner">Manager: ${escapeHtml(r.username)} &bull; ${r.player_count}/5 players</div>
+              <div class="podium-points">${r.points} <span style="font-size: 0.9rem; font-weight: 600; color: var(--muted);">pts</span></div>
+            </div>
+          `)
+          .join("");
+
+        document.getElementById("leaderboard-body").innerHTML = rows
           .map((r) => `
             <tr>
               <td><span class="badge ${r.rank === 1 ? "badge-rank-1" : ""}">#${r.rank}</span></td>

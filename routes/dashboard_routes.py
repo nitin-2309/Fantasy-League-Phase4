@@ -20,3 +20,17 @@ def get_dashboard():
 def health_check():
     get_repo().ping()
     return jsonify({"status": "ok", "database": "connected"}), 200
+
+
+@dashboard_bp.post("/api/demo/setup")
+def setup_demo():
+    result = get_repo().setup_demo_league()
+    return (
+        jsonify(
+            {
+                "message": f"Matchday ready! Simulated {result['round_name']} for {result['players_simulated']} players.",
+                **result,
+            }
+        ),
+        201,
+    )

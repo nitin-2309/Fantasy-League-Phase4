@@ -34,6 +34,16 @@ function escapeHtml(value) {
     .replace(/'/g, "&#39;");
 }
 
+function roleBadgeHtml(role) {
+  const r = String(role || "").toLowerCase();
+  let cls = "badge";
+  if (r.includes("batsman")) cls += " badge-batsman";
+  else if (r.includes("bowler")) cls += " badge-bowler";
+  else if (r.includes("all-rounder") || r.includes("all rounder")) cls += " badge-all-rounder";
+  else if (r.includes("wicket")) cls += " badge-wicketkeeper";
+  return `<span class="${cls}">${escapeHtml(role)}</span>`;
+}
+
 function setActiveNav() {
   const path = window.location.pathname;
   document.querySelectorAll(".nav-links a").forEach((link) => {
