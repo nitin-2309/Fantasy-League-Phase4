@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Round Statistics - Fantasy League Points Calculator</title>
+  <link rel="stylesheet" href="/public/css/style.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="navbar-inner">
+      <a href="/" class="brand">Fantasy League Points Calculator</a>
+      <ul class="nav-links">
+        <li><a href="/">Dashboard</a></li>
+        <li><a href="/users">Users</a></li>
+        <li><a href="/players">Players</a></li>
+        <li><a href="/teams">Teams</a></li>
+        <li><a href="/create-team">Create Team</a></li>
+        <li><a href="/statistics">Round Stats</a></li>
+        <li><a href="/points">Points Calculator</a></li>
+        <li><a href="/leaderboard">Leaderboard</a></li>
+      </ul>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <h1>Round Statistics Management</h1>
+        <p class="page-subtitle">Record player match stats or simulate a round for all selected players.</p>
+      </div>
+      <a href="/leaderboard" class="btn btn-secondary">View Leaderboard</a>
+    </div>
+
+    <div id="stats-alert" class="alert"></div>
+
+    <div class="grid-2">
+      <section class="card">
+        <div class="card-title">Enter Player Match Statistics</div>
+        <form id="record-stats-form" action="/api/statistics" method="post">
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="round_name">Round Name</label>
+              <input type="text" id="round_name" name="round_name" placeholder="e.g. Round 1" required />
+            </div>
+            <div class="form-group">
+              <label for="player_id">Player</label>
+              <select id="player_id" name="player_id" required>
+                <option value="">Loading players...</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="runs">Runs</label>
+              <input type="number" id="runs" name="runs" min="0" value="0" required />
+            </div>
+            <div class="form-group">
+              <label for="fours">Fours</label>
+              <input type="number" id="fours" name="fours" min="0" value="0" required />
+            </div>
+            <div class="form-group">
+              <label for="sixes">Sixes</label>
+              <input type="number" id="sixes" name="sixes" min="0" value="0" required />
+            </div>
+            <div class="form-group">
+              <label for="wickets">Wickets</label>
+              <input type="number" id="wickets" name="wickets" min="0" value="0" required />
+            </div>
+            <div class="form-group">
+              <label for="catches">Catches</label>
+              <input type="number" id="catches" name="catches" min="0" value="0" required />
+            </div>
+            <div class="form-group">
+              <label for="stumpings">Stumpings</label>
+              <input type="number" id="stumpings" name="stumpings" min="0" value="0" required />
+            </div>
+            <div class="form-group">
+              <label for="run_outs">Run Outs</label>
+              <input type="number" id="run_outs" name="run_outs" min="0" value="0" required />
+            </div>
+          </div>
+          <label class="checkbox-row">
+            <input type="checkbox" id="played" name="played" checked />
+            Player appeared in match (applies duck penalty if runs = 0)
+          </label>
+          <button type="submit" class="btn btn-primary">Record Statistics</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <div class="card-title">Simulate Match Round</div>
+        <p style="color: var(--muted); font-size: 0.92rem; margin-bottom: 14px;">
+          Automatically generate realistic match stats for every player currently selected in any fantasy team using <code>LeagueEngine.simulate_round()</code>.
+        </p>
+        <form id="simulate-round-form">
+          <div class="form-group">
+            <label for="sim_round_name">Round Name</label>
+            <input type="text" id="sim_round_name" name="round_name" placeholder="e.g. Round 2" required />
+          </div>
+          <button type="submit" class="btn btn-secondary">Simulate Round</button>
+        </form>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="card-title">
+        <span>Recorded Round Statistics</span>
+        <select id="filter-round" style="padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px;">
+          <option value="">All Rounds</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Round</th>
+              <th>Player</th>
+              <th>Runs</th>
+              <th>4s / 6s</th>
+              <th>Wickets</th>
+              <th>Catches</th>
+              <th>Stumpings</th>
+              <th>Run Outs</th>
+              <th>Points</th>
+            </tr>
+          </thead>
+          <tbody id="stats-table-body">
+            <tr><td colspan="9" class="empty-state">Loading statistics...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    Fantasy League Points Calculator &bull; Phase 4 Flask + PostgreSQL Integration
+  </footer>
+
+  <script src="/public/js/app.js"></script>
+  <script>
+    async function loadStatisticsPage() {
+      try {
+        const roundFilter = document.getElementById("filter-round").value;
+        const statsUrl = roundFilter ? `/api/statistics?round=${encodeURIComponent(roundFilter)}` : "/api/statistics";
+        const [playersRes, roundsRes, statsRes] = await Promise.all([
+          apiRequest("/api/players"),
+          apiRequest("/api/rounds"),
+          apiRequest(statsUrl),
+        ]);
+
+        const playerSelect = document.getElementById("player_id");
+        if (playerSelect.options.length <= 1) {
+          playerSelect.innerHTML = (playersRes.players || [])
+            .map((p) => `<option value="${escapeHtml(p.player_id)}">${escapeHtml(p.player_id)} - ${escapeHtml(p.name)} (${escapeHtml(p.role)})</option>`)
+            .join("");
+        }
+
+        const filterSelect = document.getElementById("filter-round");
+        const prevValue = filterSelect.value;
+        filterSelect.innerHTML = '<option value="">All Rounds</option>' +
+          (roundsRes.rounds || []).map((r) => `<option value="${escapeHtml(r.round_name)}">${escapeHtml(r.round_name)}</option>`).join("");
+        filterSelect.value = prevValue;
+
+        const tbody = document.getElementById("stats-table-body");
+        const rows = statsRes.statistics || [];
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="9" class="empty-state">No statistics recorded yet.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = rows
+          .map((s) => `
+            <tr>
+              <td><span class="badge">${escapeHtml(s.round_name)}</span></td>
+              <td><strong>${escapeHtml(s.player_id)}</strong> - ${escapeHtml(s.player_name)}</td>
+              <td>${s.runs}</td>
+              <td>${s.fours} / ${s.sixes}</td>
+              <td>${s.wickets}</td>
+              <td>${s.catches}</td>
+              <td>${s.stumpings}</td>
+              <td>${s.run_outs}</td>
+              <td><strong>${s.points}</strong></td>
+            </tr>
+          `)
+          .join("");
+      } catch (err) {
+        showAlert("stats-alert", err.message, "error");
+      }
+    }
+
+    document.getElementById("filter-round").addEventListener("change", loadStatisticsPage);
+
+    document.getElementById("record-stats-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideAlert("stats-alert");
+      const payload = {
+        round_name: document.getElementById("round_name").value.trim(),
+        player_id: document.getElementById("player_id").value,
+        stats: {
+          runs: Number(document.getElementById("runs").value),
+          fours: Number(document.getElementById("fours").value),
+          sixes: Number(document.getElementById("sixes").value),
+          wickets: Number(document.getElementById("wickets").value),
+          catches: Number(document.getElementById("catches").value),
+          stumpings: Number(document.getElementById("stumpings").value),
+          run_outs: Number(document.getElementById("run_outs").value),
+          played: document.getElementById("played").checked,
+        },
+      };
+      try {
+        const res = await apiRequest("/api/statistics", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        showAlert(
+          "stats-alert",
+          `Recorded ${res.result.player_id} in ${res.result.round_name}: ${res.result.points} points.`,
+          "success"
+        );
+        loadStatisticsPage();
+      } catch (err) {
+        showAlert("stats-alert", err.message, "error");
+      }
+    });
+
+    document.getElementById("simulate-round-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      hideAlert("stats-alert");
+      const roundName = document.getElementById("sim_round_name").value.trim();
+      try {
+        const res = await apiRequest("/api/rounds/simulate", {
+          method: "POST",
+          body: JSON.stringify({ round_name: roundName }),
+        });
+        showAlert(
+          "stats-alert",
+          `Simulated ${res.round_name} for ${res.results.length} selected player(s).`,
+          "success"
+        );
+        e.target.reset();
+        loadStatisticsPage();
+      } catch (err) {
+        showAlert("stats-alert", err.message, "error");
+      }
+    });
+
+    document.addEventListener("DOMContentLoaded", loadStatisticsPage);
+  </script>
+</body>
+</html>
