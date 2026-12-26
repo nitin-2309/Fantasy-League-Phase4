@@ -25,12 +25,10 @@ def health_check():
 @dashboard_bp.post("/api/demo/setup")
 def setup_demo():
     result = get_repo().setup_demo_league()
-    return (
-        jsonify(
-            {
-                "message": f"Matchday ready! Simulated {result['round_name']} for {result['players_simulated']} players.",
-                **result,
-            }
-        ),
-        201,
+    archived = result.get("archived_season")
+    msg = (
+        f"5 rounds completed! Season #{archived['season_number']} archived and reset to Round 0."
+        if result.get("season_completed") and archived
+        else f"Matchday ready! Simulated {result['round_name']} for {result['players_simulated']} players."
     )
+    return jsonify({"message": msg, **result}), 201

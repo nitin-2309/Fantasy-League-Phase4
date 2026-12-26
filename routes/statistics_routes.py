@@ -41,13 +41,21 @@ def record_statistics():
 @statistics_bp.post("/api/rounds/simulate")
 def simulate_round():
     data = get_request_data()
-    results = get_repo().simulate_round(data.get("round_name"))
+    repo = get_repo()
+    results = repo.simulate_round(data.get("round_name"))
+    archived = repo.pop_last_archived_season()
     return (
         jsonify(
             {
-                "message": "Round simulated successfully.",
+                "message": (
+                    f"5 rounds completed! Season #{archived['season_number']} archived and reset to Round 0."
+                    if archived
+                    else "Round simulated successfully."
+                ),
                 "round_name": data.get("round_name"),
                 "results": results,
+                "season_completed": archived is not None,
+                "archived_season": archived,
             }
         ),
         201,

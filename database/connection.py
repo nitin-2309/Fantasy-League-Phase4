@@ -61,5 +61,6 @@ def init_indexes(uri=None, db_name=None, client=None):
         )
 
         db.scoring_rules.create_index([("event_name", ASCENDING)], unique=True)
+        db.season_history.create_index([("season_number", ASCENDING)], unique=True)
     except PyMongoError as exc:
         raise DatabaseError(f"Failed to initialize MongoDB indexes: {exc}") from exc

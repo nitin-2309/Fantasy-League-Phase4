@@ -299,10 +299,18 @@
         });
         showAlert(
           "stats-alert",
-          `Simulated ${res.round_name} for ${res.results.length} selected player(s).`,
+          res.season_completed
+            ? res.message
+            : `Simulated ${res.round_name} for ${res.results.length} selected player(s).`,
           "success"
         );
         document.getElementById("sim_round_name").value = "";
+        if (res.season_completed) {
+          setTimeout(() => {
+            window.location.href = "/leaderboard?season_completed=1";
+          }, 900);
+          return;
+        }
         loadStatisticsPage();
       } catch (err) {
         showAlert("stats-alert", err.message, "error");

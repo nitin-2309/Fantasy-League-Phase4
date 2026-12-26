@@ -61,6 +61,8 @@ def validate_stats_payload(raw_stats):
 
 
 class FantasyRepository:
+    MAX_SEASON_ROUNDS = 5
+
     def __init__(self, uri=None, db_name=None, client=None):
         self.uri = uri
         self.db_name = db_name
@@ -628,6 +630,8 @@ class FantasyRepository:
             if docs:
                 db.player_statistics.insert_many(docs)
 
+            self._last_archived_season = self.complete_season_if_needed()
+
             return [
                 {
                     "player_id": player.player_id,
@@ -787,12 +791,64 @@ class FantasyRepository:
             )
         return ranked
 
+    def get_season_history(self):
+        try:
+            return list(
+                self._db()
+                .season_history.find({}, {"_id": 0})
+                .sort("season_number", -1)
+            )
+        except PyMongoError as exc:
+            raise DatabaseError(f"Database error while fetching season history: {exc}") from exc
+
+    def complete_season_if_needed(self):
+        db = self._db()
+        rounds = self.get_rounds()
+        if len(rounds) < self.MAX_SEASON_ROUNDS:
+            return None
+
+        standings = self.get_leaderboard()
+        winners = []
+        if standings:
+            highest = standings[0]["points"]
+            winners = [
+                {
+                    "team_name": row["team_name"],
+                    "username": row["username"],
+                    "points": row["points"],
+                }
+                for row in standings
+                if row["points"] == highest
+            ]
+
+        season_number = self._next_sequence("seasons")
+        archived = {
+            "season_number": season_number,
+            "completed_at": datetime.now(timezone.utc).isoformat(),
+            "rounds_played": len(rounds),
+            "round_names": [r["round_name"] for r in rounds],
+            "winners": winners,
+            "participants": standings,
+        }
+        db.season_history.insert_one(dict(archived))
+
+        # Reset active match to Round 0 and automatically delete selected team players/teams
+        db.player_statistics.delete_many({})
+        db.rounds.delete_many({})
+        db.fantasy_teams.delete_many({})
+        return archived
+
+    def pop_last_archived_season(self):
+        archived = getattr(self, "_last_archived_season", None)
+        self._last_archived_season = None
+        return archived
+
     def get_dashboard_summary(self):
         engine = self.load_engine()
         users = self.get_all_users()
         rounds = self.get_rounds()
         leaderboard = self.get_leaderboard()
-        current_round = rounds[-1]["round_name"] if rounds else "No rounds played yet"
+        current_round = rounds[-1]["round_name"] if rounds else "Round 0"
         top_performers = (
             self.get_round_statistics(round_name=current_round)[:3]
             if rounds
@@ -803,11 +859,13 @@ class FantasyRepository:
             "total_players": len(engine.catalog.get_all_players()),
             "total_teams": len(engine.get_all_teams()),
             "total_rounds": len(rounds),
+            "max_rounds": self.MAX_SEASON_ROUNDS,
             "current_round": current_round,
             "max_team_size": FantasyTeam.MAX_PLAYERS,
             "scoring_rules": engine.scoring_rule.rules,
             "leaderboard_preview": leaderboard[:5],
             "top_performers": top_performers,
+            "total_seasons_completed": self._db().season_history.count_documents({}),
         }
 
     def get_player_history(self, player_id):
@@ -854,9 +912,12 @@ class FantasyRepository:
             round_name = f"Round {next_round_num}"
 
         sim_results = self.simulate_round(round_name)
+        archived_season = self.pop_last_archived_season()
         return {
             "created_teams": created_teams,
             "round_name": round_name,
             "players_simulated": len(sim_results),
+            "season_completed": archived_season is not None,
+            "archived_season": archived_season,
             "summary": self.get_dashboard_summary(),
         }

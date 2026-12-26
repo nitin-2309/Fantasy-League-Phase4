@@ -132,11 +132,10 @@
         document.getElementById("stat-players").textContent = data.total_players;
         document.getElementById("stat-teams").textContent = data.total_teams;
         document.getElementById("stat-round").textContent =
-          `${data.current_round} (${data.total_rounds} played)`;
+          `${data.current_round} (${data.total_rounds} / ${data.max_rounds || 5})`;
 
-        if (data.total_rounds > 0) {
-          document.getElementById("demo-launch-btn").innerHTML = "&#9889; Simulate Next Matchday";
-        }
+        document.getElementById("demo-launch-btn").innerHTML =
+          data.total_rounds > 0 ? "&#9889; Simulate Next Matchday" : "&#9889; Launch Demo Matchday";
 
         const performersCard = document.getElementById("top-performers-card");
         const performersStrip = document.getElementById("top-performers-strip");
@@ -201,6 +200,12 @@
       try {
         const res = await apiRequest("/api/demo/setup", { method: "POST" });
         showAlert("dashboard-alert", res.message, "success");
+        if (res.season_completed) {
+          setTimeout(() => {
+            window.location.href = "/leaderboard?season_completed=1";
+          }, 900);
+          return;
+        }
         await loadDashboard();
       } catch (err) {
         showAlert("dashboard-alert", err.message, "error");

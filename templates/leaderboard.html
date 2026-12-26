@@ -30,8 +30,9 @@
     <div class="page-header">
       <div>
         <h1>&#127942; Championship Leaderboard</h1>
-        <p class="page-subtitle">Switch between overall and round-wise standings with a single click.</p>
+        <p class="page-subtitle">5-round season standings, automatic Round 0 reset, and full Season History with winners &amp; participants.</p>
       </div>
+      <a href="/create-team" class="btn btn-gold">+ Draft New Squad</a>
     </div>
 
     <div id="leaderboard-alert" class="alert"></div>
@@ -64,6 +65,16 @@
         </table>
       </div>
     </section>
+
+    <section class="card">
+      <div class="card-title">
+        <span>&#128220; Season History (Winners &amp; Participants)</span>
+        <span class="badge" id="history-count-badge">0 Seasons</span>
+      </div>
+      <div id="season-history-container">
+        <div class="empty-state">No completed 5-round seasons yet. Complete 5 rounds to archive a season champion!</div>
+      </div>
+    </section>
   </main>
 
   <footer class="footer">
@@ -77,6 +88,56 @@
     function selectRound(roundName) {
       activeRound = roundName;
       loadLeaderboard();
+    }
+
+    function renderSeasonHistory(seasons) {
+      document.getElementById("history-count-badge").textContent = `${seasons.length} Season${seasons.length === 1 ? "" : "s"}`;
+      const container = document.getElementById("season-history-container");
+      if (!seasons.length) {
+        container.innerHTML =
+          '<div class="empty-state">No completed 5-round seasons yet. Complete 5 rounds to archive a season champion!</div>';
+        return;
+      }
+
+      container.innerHTML = seasons
+        .map((s) => {
+          const winnersText = (s.winners || [])
+            .map((w) => `${escapeHtml(w.team_name)} (${escapeHtml(w.username)}) — ${w.points} pts`)
+            .join(" | ");
+          const rowsHtml = (s.participants || [])
+            .map((p) => `
+              <tr>
+                <td><span class="badge ${p.rank === 1 ? "badge-rank-1" : ""}">#${p.rank}</span></td>
+                <td><strong>${escapeHtml(p.team_name)}</strong></td>
+                <td>${escapeHtml(p.username)}</td>
+                <td><strong>${p.points}</strong></td>
+              </tr>
+            `)
+            .join("");
+
+          return `
+            <div class="card" style="background: var(--surface-alt); margin-bottom: 16px;">
+              <div class="card-title">
+                <span>&#127942; Season #${s.season_number} (${s.rounds_played} Rounds)</span>
+                <span class="badge badge-rank-1">Winner: ${winnersText || "N/A"}</span>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Rank</th>
+                      <th>Franchise</th>
+                      <th>Participant (Manager)</th>
+                      <th>Final Points</th>
+                    </tr>
+                  </thead>
+                  <tbody>${rowsHtml}</tbody>
+                </table>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
     }
 
     async function loadLeaderboard() {
@@ -96,12 +157,14 @@
           ? `${activeRound} Standings`
           : "Overall Cumulative Standings";
 
+        renderSeasonHistory(data.season_history || []);
+
         const rows = data.leaderboard || [];
         const podium = document.getElementById("podium-section");
         if (!rows.length) {
           podium.innerHTML = "";
           document.getElementById("leaderboard-body").innerHTML =
-            '<tr><td colspan="6" class="empty-state">No fantasy teams registered yet.</td></tr>';
+            '<tr><td colspan="6" class="empty-state">Current season is at Round 0. Draft new teams or launch a matchday!</td></tr>';
           return;
         }
 
@@ -143,7 +206,17 @@
       }
     }
 
-    document.addEventListener("DOMContentLoaded", loadLeaderboard);
+    document.addEventListener("DOMContentLoaded", () => {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("season_completed") === "1") {
+        showAlert(
+          "leaderboard-alert",
+          "5 rounds completed! Active match reset to Round 0, team players cleared, and Season Champion archived in Season History below.",
+          "success"
+        );
+      }
+      loadLeaderboard();
+    });
   </script>
 </body>
 </html>

@@ -12,7 +12,7 @@ from database.repository import (
 
 def reset_test_database(repo):
     db = repo._db()
-    for name in ("player_statistics", "rounds", "fantasy_teams", "users", "counters"):
+    for name in ("player_statistics", "rounds", "fantasy_teams", "users", "season_history", "counters"):
         db[name].delete_many({})
     repo.initialize(seed_sample_players=True)
 

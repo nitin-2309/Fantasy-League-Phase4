@@ -20,7 +20,7 @@ class TestFlaskRoutes(unittest.TestCase):
 
     def setUp(self):
         db = self.mongo_client[Config.MONGO_TEST_DB_NAME]
-        for name in ("player_statistics", "rounds", "fantasy_teams", "users", "counters"):
+        for name in ("player_statistics", "rounds", "fantasy_teams", "users", "season_history", "counters"):
             db[name].delete_many({})
         db.players.delete_many({"player_id": {"$regex": "^PTEST"}})
 
@@ -207,6 +207,34 @@ class TestFlaskRoutes(unittest.TestCase):
         hist_resp = self.client.get("/api/players/P001/history")
         self.assertEqual(hist_resp.status_code, 200)
         self.assertEqual(len(hist_resp.get_json()["history"]), 1)
+
+    def test_five_round_season_resets_to_round_zero_and_archives_history(self):
+        # Play rounds 1 to 4
+        for idx in range(1, 5):
+            r = self.client.post("/api/demo/setup")
+            self.assertEqual(r.status_code, 201)
+            body = r.get_json()
+            self.assertFalse(body["season_completed"])
+            self.assertEqual(body["round_name"], f"Round {idx}")
+
+        # 5th round completes season, resets to Round 0, clears teams/players, archives history
+        r5 = self.client.post("/api/demo/setup")
+        self.assertEqual(r5.status_code, 201)
+        b5 = r5.get_json()
+        self.assertTrue(b5["season_completed"])
+        self.assertEqual(b5["summary"]["current_round"], "Round 0")
+        self.assertEqual(b5["summary"]["total_rounds"], 0)
+        self.assertEqual(b5["summary"]["total_teams"], 0)
+        self.assertEqual(b5["summary"]["total_users"], 3)
+        self.assertEqual(b5["summary"]["total_players"], 30)
+
+        lb = self.client.get("/api/leaderboard").get_json()
+        self.assertEqual(lb["leaderboard"], [])
+        self.assertEqual(len(lb["season_history"]), 1)
+        season = lb["season_history"][0]
+        self.assertEqual(season["rounds_played"], 5)
+        self.assertGreaterEqual(len(season["winners"]), 1)
+        self.assertEqual(len(season["participants"]), 3)
 
 
 if __name__ == "__main__":
