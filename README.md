@@ -1,4 +1,4 @@
-# Fantasy League Points Calculator (Phase 4 — Flask + PostgreSQL)
+# Fantasy League Points Calculator (Phase 4 — Flask + MongoDB)
 
 ## 1. Project Overview
 The **Fantasy League Points Calculator** is a full-stack Python web application that enables users to register, manage a cricket player catalogue, build fantasy teams (up to 5 players per team), record or simulate match round statistics, calculate fantasy points using configurable scoring rules, and compete on cumulative and round-wise leaderboards.
@@ -9,22 +9,22 @@ The **Fantasy League Points Calculator** is a full-stack Python web application 
 1. **Phase 1 — Procedural Implementation**: Core procedural logic for player catalogue, scoring rules, team selection, and basic leaderboard calculations.
 2. **Phase 2 — Object-Oriented Implementation**: Modular OOP architecture with `Player`, `PlayerCatalog`, `ScoringRule`, `FantasyTeam`, `PointsCalculator`, and `LeagueEngine`.
 3. **Phase 3 — Error Handling & Edge-Case Testing**: Input validation, duplicate-selection prevention, squad-size enforcement (`MAX_PLAYERS = 5`), negative/zero stat checks, and `unittest` test suites.
-4. **Phase 4 — Flask Web Application & PostgreSQL Integration**: RESTful + static HTML5/CSS3 web application powered by Flask, persistent PostgreSQL storage via `psycopg`, and full integration testing.
+4. **Phase 4 — Flask Web Application & MongoDB Integration**: RESTful + static HTML5/CSS3 web application powered by Flask, persistent MongoDB storage via `pymongo`, and full integration testing.
 
 ---
 
 ## 3. Technology Stack
-- **Backend**: Python 3.12, Flask 3.1.3
+- **Backend**: Python 3, Flask
 - **Frontend**: Plain HTML5, CSS3, Vanilla JavaScript (`fetch()`) — no Jinja2, React, Bootstrap, or Tailwind
-- **Database**: PostgreSQL 16 (`psycopg[binary]`)
+- **Database**: MongoDB (`pymongo`)
 - **Configuration**: `python-dotenv`
-- **Testing**: Python built-in `unittest`
+- **Testing**: Python built-in `unittest` (with `mongomock` for isolated test runs)
 
 ---
 
 ## 4. Project Architecture
 - **Domain / Business Logic Layer** (`player_catalog/`, `fantasy_team/`, `points_calculation/`, `league_engine/`): Preserved OOP classes that enforce squad size, duplicate checks, scoring formulas, and leaderboard sorting.
-- **Database Layer** (`database/`): PostgreSQL schema (`schema.sql`), connection/transaction management (`connection.py`), and `FantasyRepository` (`repository.py`) that synchronizes PostgreSQL records with `LeagueEngine`.
+- **Database Layer** (`database/`): MongoDB connection/index management (`connection.py`) and `FantasyRepository` (`repository.py`) that synchronizes MongoDB collections (`users`, `players`, `fantasy_teams`, `rounds`, `player_statistics`, `scoring_rules`, `counters`) with `LeagueEngine`.
 - **Web / Controller Layer** (`routes/`, `app.py`): Thin Flask Blueprints serving static HTML pages via `send_from_directory()` and JSON API endpoints with centralized error handling (`200`, `201`, `400`, `404`, `409`, `500`).
 - **Presentation Layer** (`templates/`, `public/`): Responsive HTML5 pages, shared `style.css`, and `app.js`.
 
@@ -43,8 +43,7 @@ Phase3/
 ├── database/
 │   ├── __init__.py
 │   ├── connection.py
-│   ├── repository.py
-│   └── schema.sql
+│   └── repository.py
 ├── routes/
 │   ├── __init__.py
 │   ├── dashboard_routes.py
@@ -96,32 +95,35 @@ Phase3/
 
 ---
 
-## 6. PostgreSQL Setup Instructions
-1. Install and start PostgreSQL:
-   ```bash
-   sudo apt-get update && sudo apt-get install -y postgresql postgresql-contrib
-   sudo service postgresql start
-   ```
-2. Create the database role and databases:
-   ```bash
-   sudo -u postgres psql -c "CREATE ROLE fantasy_user WITH LOGIN PASSWORD 'fantasy_pass';"
-   sudo -u postgres createdb -O fantasy_user fantasy_league
-   sudo -u postgres createdb -O fantasy_user fantasy_league_test
-   ```
-3. The application automatically runs `database/schema.sql` and seeds `scoring_rules` and the 30 `sample_players` on startup if empty.
+## 6. MongoDB Setup Instructions
+You can use either **local MongoDB** or a free **MongoDB Atlas** cloud cluster:
+
+- **Option A — Local MongoDB (macOS Homebrew)**:
+  ```bash
+  brew tap mongodb/brew
+  brew install mongodb-community
+  brew services start mongodb-community
+  ```
+  Default URI: `mongodb://localhost:27017/`
+
+- **Option B — MongoDB Atlas (Cloud)**:
+  Create a free cluster on MongoDB Atlas, copy your connection string, and set `MONGO_URI` in `.env`.
+
+The application automatically creates unique indexes and seeds `scoring_rules` and the 30 `sample_players` on startup if empty.
 
 ---
 
 ## 7. Environment Variable Configuration
-Copy `.env.example` to `.env` and set your PostgreSQL credentials:
 ```bash
 cp .env.example .env
 ```
 Key variables in `.env`:
 - `SECRET_KEY`
-- `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`
-- `TEST_DB_NAME`
-- `AUTO_SEED_SAMPLE_PLAYERS`
+- `PORT` (e.g., `8000`)
+- `MONGO_URI` (e.g., `mongodb://localhost:27017/` or your Atlas `mongodb+srv://...` URI)
+- `MONGO_DB_NAME` (default: `fantasy_league`)
+- `MONGO_TEST_DB_NAME` (default: `fantasy_league_test`)
+- `AUTO_SEED_SAMPLE_PLAYERS` (`true`)
 
 ---
 
@@ -135,9 +137,9 @@ python3 -m pip install -r requirements.txt
 ## 9. Application Startup Instructions
 Start the Flask web server:
 ```bash
-python3 app.py
+PORT=8000 python3 app.py
 ```
-Then open `http://localhost:5000` in your browser.
+Then open `http://localhost:8000` in your browser.
 
 To run the original CLI mode (Phases 1–3):
 ```bash
@@ -162,8 +164,3 @@ python3 -m unittest discover -p "test_*.py" -v
 - **Round Statistics (`/statistics`)**: Enter match statistics with non-negative integer validation or simulate rounds via `LeagueEngine.simulate_round()`.
 - **Points Calculator (`/points`)**: Interactive points breakdown using `ScoringRule` and `PointsCalculator`.
 - **Leaderboard (`/leaderboard`)**: Cumulative and round-wise team rankings with consistent tie handling.
-
----
-
-## 12. Screenshots
-*(Add screenshots of the Dashboard, Player Catalogue, Team Builder, and Leaderboard pages after running locally.)*

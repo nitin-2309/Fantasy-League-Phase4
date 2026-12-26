@@ -18,5 +18,5 @@ def get_dashboard():
 
 @dashboard_bp.get("/api/health")
 def health_check():
-    get_repo().get_rounds()
+    get_repo().ping()
     return jsonify({"status": "ok", "database": "connected"}), 200

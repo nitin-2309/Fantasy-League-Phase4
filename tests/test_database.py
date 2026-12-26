@@ -1,7 +1,7 @@
 import unittest
+import mongomock
 
 from config import Config
-from database.connection import db_transaction
 from database.repository import (
     ConflictError,
     FantasyRepository,
@@ -11,22 +11,20 @@ from database.repository import (
 
 
 def reset_test_database(repo):
+    db = repo._db()
+    for name in ("player_statistics", "rounds", "fantasy_teams", "users", "counters"):
+        db[name].delete_many({})
     repo.initialize(seed_sample_players=True)
-    with db_transaction(db_name=Config.TEST_DB_NAME) as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                """
-                TRUNCATE TABLE player_statistics, rounds, team_players,
-                               fantasy_teams, users
-                RESTART IDENTITY CASCADE
-                """
-            )
 
 
 class TestDatabaseRepository(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.repo = FantasyRepository(db_name=Config.TEST_DB_NAME)
+        cls.client = mongomock.MongoClient()
+        cls.repo = FantasyRepository(
+            db_name=Config.MONGO_TEST_DB_NAME,
+            client=cls.client,
+        )
         cls.repo.initialize(seed_sample_players=True)
 
     def setUp(self):

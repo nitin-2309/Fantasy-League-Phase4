@@ -1,29 +1,28 @@
 import unittest
+import mongomock
 
 from app import create_app
 from config import Config
-from database.connection import db_transaction
-from database.repository import FantasyRepository
 
 
 class TestFlaskRoutes(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.app = create_app(db_name=Config.TEST_DB_NAME, init_db=True, seed_sample_players=True)
+        cls.mongo_client = mongomock.MongoClient()
+        cls.app = create_app(
+            db_name=Config.MONGO_TEST_DB_NAME,
+            init_db=True,
+            seed_sample_players=True,
+            client=cls.mongo_client,
+        )
         cls.app.config["TESTING"] = True
         cls.client = cls.app.test_client()
 
     def setUp(self):
-        with db_transaction(db_name=Config.TEST_DB_NAME) as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    """
-                    TRUNCATE TABLE player_statistics, rounds, team_players,
-                                   fantasy_teams, users
-                    RESTART IDENTITY CASCADE
-                    """
-                )
-                cur.execute("DELETE FROM players WHERE player_id LIKE 'PTEST%'")
+        db = self.mongo_client[Config.MONGO_TEST_DB_NAME]
+        for name in ("player_statistics", "rounds", "fantasy_teams", "users", "counters"):
+            db[name].delete_many({})
+        db.players.delete_many({"player_id": {"$regex": "^PTEST"}})
 
     def test_app_starts_and_html_pages_load(self):
         pages = [

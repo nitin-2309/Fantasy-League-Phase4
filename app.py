@@ -17,7 +17,7 @@ from routes import register_blueprints
 BASE_DIR = Path(__file__).resolve().parent
 
 
-def create_app(db_name=None, init_db=True, seed_sample_players=None):
+def create_app(db_name=None, init_db=True, seed_sample_players=None, client=None):
     app = Flask(
         __name__,
         static_folder=str(BASE_DIR / "public"),
@@ -25,7 +25,7 @@ def create_app(db_name=None, init_db=True, seed_sample_players=None):
     )
     app.config.from_object(Config)
 
-    repo = FantasyRepository(db_name=db_name)
+    repo = FantasyRepository(db_name=db_name, client=client)
     if init_db:
         repo.initialize(seed_sample_players=seed_sample_players)
 
